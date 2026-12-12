@@ -193,7 +193,7 @@ public static class Program
             Language = "ru-RU",
         };
         var all = VoiceCatalog.Build(
-            new[] { new VoiceCatalog.BaseVoice("base-ru", "Irina", VoiceGender.Female, "ru-RU", 2) },
+            new[] { new VoiceCatalog.BaseVoice("base-ru", "Irina", VoiceGender.Female, 2, "ru-RU") },
             new[] { custom });
 
         var found = all.FirstOrDefault(v => v.Id == "custom#1");
@@ -211,10 +211,10 @@ public static class Program
 
     private static List<VoiceProfile> TestVoices() => VoiceCatalog.Build(new[]
     {
-        new VoiceCatalog.BaseVoice("ru-f", "Irina", VoiceGender.Female, "ru-RU", 2),
-        new VoiceCatalog.BaseVoice("ru-m", "Pavel", VoiceGender.Male, "ru-RU", 2),
-        new VoiceCatalog.BaseVoice("en-m", "David", VoiceGender.Male, "en-US", 2),
-        new VoiceCatalog.BaseVoice("en-f", "Zira", VoiceGender.Female, "en-US", 2),
+        new VoiceCatalog.BaseVoice("ru-f", "Irina", VoiceGender.Female, 2, "ru-RU"),
+        new VoiceCatalog.BaseVoice("ru-m", "Pavel", VoiceGender.Male, 2, "ru-RU"),
+        new VoiceCatalog.BaseVoice("en-m", "David", VoiceGender.Male, 2, "en-US"),
+        new VoiceCatalog.BaseVoice("en-f", "Zira", VoiceGender.Female, 2, "en-US"),
     });
 
     private static void Check(string name, SpeakerParser.Parsed parsed, string speaker, string text)
