@@ -152,6 +152,8 @@ public sealed class DubSettings
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
+        // A file written by an older version, or by hand, may use either case
+        PropertyNameCaseInsensitive = true,
         Converters = { new JsonStringEnumConverter() },
     };
 
