@@ -74,9 +74,9 @@ public sealed class AudioDucker : IDisposable
 /// <summary>A process's own audio session, through the Core Audio interop.</summary>
 internal sealed class CoreAudioSession
 {
-    private readonly ISimpleAudioVolume _volume;
+    private readonly CoreAudio.ISimpleAudioVolume _volume;
 
-    public CoreAudioSession(ISimpleAudioVolume volume) => _volume = volume;
+    public CoreAudioSession(CoreAudio.ISimpleAudioVolume volume) => _volume = volume;
 
     public float GetVolume()
     {
@@ -287,7 +287,7 @@ internal static class CoreAudio
     [ComImport]
     [Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8")]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ISimpleAudioVolume
+    internal interface ISimpleAudioVolume
     {
         [PreserveSig]
         int SetMasterVolume(float level, ref Guid eventContext);

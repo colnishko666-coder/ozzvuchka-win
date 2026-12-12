@@ -15,7 +15,8 @@ namespace Ozzvuchka.App.Views;
 /// </remarks>
 public static class Ui
 {
-    public static Brush Accent => new SolidColorBrush(ColorHelper.FromArgb(255, 122, 92, 255));
+    /// <summary>The app's own colour, for the few places that need it directly.</summary>
+    public static Brush AccentBrush => new SolidColorBrush(ColorHelper.FromArgb(255, 122, 92, 255));
 
     private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 

@@ -66,7 +66,7 @@ public sealed class LogPage : Page
             Text = line.Spoken,
             FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Ui.Accent,
+            Foreground = Ui.AccentBrush,
         });
         panel.Children.Add(Ui.Caption(line.VoiceName));
         return panel;
