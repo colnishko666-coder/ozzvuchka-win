@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using WinRT;
 using System.Text.RegularExpressions;
 using Ozzvuchka.Core.Models;
 using Windows.Graphics;
@@ -176,15 +177,6 @@ public sealed class CaptureCoordinator
         pool.FrameArrived += OnFrameArrived;
 
         var session = pool.CreateCaptureSession(item);
-        try
-        {
-            // Windows 11 draws a yellow border around a captured window
-            session.IsBorderRequired = false;
-        }
-        catch (Exception)
-        {
-            // Older builds have no such switch
-        }
         session.IsCursorCaptureEnabled = false;
         _session = session;
         session.StartCapture();
@@ -252,13 +244,13 @@ public sealed class CaptureCoordinator
         {
             if (planed.Stride == width * 4)
             {
-                Buffer.MemoryCopy(source + planed.StartIndex, destination, size, size);
+                System.Buffer.MemoryCopy(source + planed.StartIndex, destination, size, size);
             }
             else
             {
                 for (var row = 0; row < height; row++)
                 {
-                    Buffer.MemoryCopy(
+                    System.Buffer.MemoryCopy(
                         source + planed.StartIndex + row * planed.Stride,
                         destination + row * width * 4,
                         width * 4,
@@ -292,7 +284,7 @@ public sealed class CaptureCoordinator
         for (var row = 0; row < h; row++)
         {
             var offset = ((y + row) * width + x) * 4;
-            Buffer.BlockCopy(pixels, offset, cropped, row * rowBytes, rowBytes);
+            System.Buffer.BlockCopy(pixels, offset, cropped, row * rowBytes, rowBytes);
         }
         return cropped;
     }
@@ -424,7 +416,7 @@ public sealed class CaptureCoordinator
             for (var x = 0; x < outWidth; x++)
             {
                 var sourceColumn = (x / 2) * 4;
-                Buffer.BlockCopy(source, sourceRow + sourceColumn, target, targetRow + x * 4, 4);
+                System.Buffer.BlockCopy(source, sourceRow + sourceColumn, target, targetRow + x * 4, 4);
             }
         }
         return target;
@@ -548,20 +540,48 @@ public sealed class CaptureCoordinator
 
     private static GraphicsCaptureItem? CreateItemForWindow(nint hwnd)
     {
-        // The activation factory of the item is also the interop interface that
-        // can build one for a plain window handle
-        var factory = WinRT.Interop.GetActivationFactory(typeof(GraphicsCaptureItem));
-        var interop = (IGraphicsCaptureItemInterop)factory;
+        // The item's own activation factory also implements the interop interface
+        // that can build an item from a plain window handle
+        var factoryIid = typeof(IGraphicsCaptureItemInterop).GUID;
+        if (GetActivationFactory("Windows.Graphics.Capture.GraphicsCaptureItem", ref factoryIid)
+            is not IGraphicsCaptureItemInterop interop) return null;
+
         var iid = typeof(GraphicsCaptureItem).GUID;
         var pointer = interop.CreateForWindow(hwnd, ref iid);
         if (pointer == IntPtr.Zero) return null;
         try
         {
-            return Marshal.GetObjectForIUnknown(pointer) as GraphicsCaptureItem;
+            return MarshalInspectable<GraphicsCaptureItem>.FromAbi(pointer);
         }
         finally
         {
             Marshal.Release(pointer);
+        }
+    }
+
+    /// <summary>Asks Windows for the activation factory of a runtime class.</summary>
+    /// <remarks>
+    /// Needed because a plain window handle is not something the projected WinRT
+    /// API accepts: only the factory's own interop interface can build the item.
+    /// </remarks>
+    private static object? GetActivationFactory(string runtimeClassName, ref Guid iid)
+    {
+        if (WindowsCreateString(runtimeClassName, runtimeClassName.Length, out var name) < 0) return null;
+        try
+        {
+            if (RoGetActivationFactory(name, ref iid, out var factory) < 0 || factory == IntPtr.Zero) return null;
+            try
+            {
+                return Marshal.GetObjectForIUnknown(factory);
+            }
+            finally
+            {
+                Marshal.Release(factory);
+            }
+        }
+        finally
+        {
+            WindowsDeleteString(name);
         }
     }
 
@@ -684,6 +704,16 @@ public sealed class CaptureCoordinator
 
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentProcessId();
+
+    [DllImport("combase.dll", ExactSpelling = true)]
+    private static extern int RoGetActivationFactory(nint activatableClassId, ref Guid iid, out nint factory);
+
+    [DllImport("combase.dll", ExactSpelling = true)]
+    private static extern int WindowsCreateString(
+        [MarshalAs(UnmanagedType.LPWStr)] string sourceString, int length, out nint hstring);
+
+    [DllImport("combase.dll", ExactSpelling = true)]
+    private static extern int WindowsDeleteString(nint hstring);
 
     [ComImport]
     [Guid("5B0D3235-4DBA-4D44-865E-8F1D0E4FD04D")]
