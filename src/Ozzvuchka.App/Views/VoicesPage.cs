@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Ozzvuchka.Core.Casting;
+using Ozzvuchka.Core.Engine;
 using Ozzvuchka.Core.Localization;
 using Ozzvuchka.Core.Models;
 
@@ -37,7 +38,7 @@ public sealed class VoicesPage : Page
 
     private void OnVoicesChanged() => DispatcherQueue.TryEnqueue(Build);
 
-    private void OnSpoken(Core.Engine.SpokenLine line) => DispatcherQueue.TryEnqueue(Build);
+    private void OnSpoken(SpokenLine line) => DispatcherQueue.TryEnqueue(Build);
 
     private void Build()
     {

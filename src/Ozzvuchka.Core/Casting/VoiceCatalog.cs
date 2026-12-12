@@ -1,3 +1,5 @@
+using Ozzvuchka.Core.Models;
+
 namespace Ozzvuchka.Core.Casting;
 
 /// <summary>Builds the voices the machine actually offers, by gender and language.</summary>

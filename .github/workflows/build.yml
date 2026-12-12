@@ -1,0 +1,47 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Show SDKs
+        run: dotnet --info
+
+      - name: Restore
+        run: dotnet restore Ozzvuchka.sln
+
+      - name: Check the logic
+        run: dotnet run --project src/Ozzvuchka.Tests/Ozzvuchka.Tests.csproj -c Release
+
+      - name: Build the app
+        run: dotnet publish src/Ozzvuchka.App/Ozzvuchka.App.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=false -o publish
+
+      - name: Pack a zip
+        shell: pwsh
+        run: |
+          $version = "1.0.0"
+          Compress-Archive -Path publish\* -DestinationPath "Ozzvuchka-$version-win-x64.zip" -Force
+          Get-ChildItem publish | Select-Object Name, Length | Format-Table
+          Get-Item "Ozzvuchka-$version-win-x64.zip" | Select-Object Name, Length
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ozzvuchka-win-x64
+          path: Ozzvuchka-*-win-x64.zip
+          if-no-files-found: error
+          retention-days: 30

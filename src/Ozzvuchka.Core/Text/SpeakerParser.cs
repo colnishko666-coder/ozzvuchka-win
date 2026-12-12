@@ -1,8 +1,6 @@
-using System.Text;
+using Ozzvuchka.Core.Models;
 
 namespace Ozzvuchka.Core.Text;
-
-using Ozzvuchka.Core.Models;
 
 /// <summary>Finds a speaker name at the front of a subtitle line.</summary>
 /// <remarks>
