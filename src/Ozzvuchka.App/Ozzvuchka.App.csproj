@@ -29,22 +29,30 @@
 
   <!--
     The resource index (resources.pri) is built by a task that ships with Visual
-    Studio's packaging tools, not with the bare .NET SDK. Building from a plain
-    SDK leaves AppxMSBuildToolsPath pointing at a folder that does not exist and
-    the build stops. Point it at the Visual Studio that is installed, if any.
+    Studio's packaging tools, not with the bare .NET SDK. Building with a plain
+    SDK leaves the path pointing at a folder that does not exist and the build
+    stops, so the installed Visual Studio is looked up instead of assumed.
   -->
-  <PropertyGroup Condition="'$(AppxMSBuildToolsPath)' == ''">
-    <_AppxToolsSuffix>MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\Microsoft.Build.Packaging.Pri.Tasks.dll</_AppxToolsSuffix>
-    <AppxMSBuildToolsPath Condition="Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\Enterprise\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
-    <AppxMSBuildToolsPath Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\Professional\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\Professional\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
-    <AppxMSBuildToolsPath Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\Community\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\Community\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
-    <AppxMSBuildToolsPath Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\BuildTools\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
+  <PropertyGroup>
+    <_OzzVsRoot>$(ProgramFiles)\Microsoft Visual Studio\2022</_OzzVsRoot>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(_OzzVsRoot)')">
+    <_OzzVsInstall>$([System.IO.Directory]::GetDirectories('$(_OzzVsRoot)')[0])</_OzzVsInstall>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(_OzzVsInstall)\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\Microsoft.Build.Packaging.Pri.Tasks.dll')">
+    <AppxMSBuildToolsPath>$(_OzzVsInstall)\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(_OzzVsInstall)\MSBuild\Microsoft\VisualStudio\v18.0\AppxPackage\Microsoft.Build.Packaging.Pri.Tasks.dll')">
+    <AppxMSBuildToolsPath>$(_OzzVsInstall)\MSBuild\Microsoft\VisualStudio\v18.0\AppxPackage\</AppxMSBuildToolsPath>
   </PropertyGroup>
 
   <Target Name="OzzDiagPri" BeforeTargets="Build">
-    <Message Importance="high" Text="PRI-DIAG tools='$(AppxMSBuildToolsPath)' pf='$(ProgramFiles)' v='$(VisualStudioVersion)'" />
-    <Message Importance="high" Text="PRI-DIAG exists-enterprise='$(Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\Microsoft.Build.Packaging.Pri.Tasks.dll'))'" />
+    <Message Importance="high" Text="PRI-DIAG tools='$(AppxMSBuildToolsPath)' vs='$(_OzzVsInstall)'" />
   </Target>
+
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.250909003" />
