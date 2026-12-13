@@ -38,21 +38,20 @@
   </ItemGroup>
 
   <!--
-    The resource index the XAML compiler writes stays in the intermediate folder
-    for an unpackaged app, but WinUI reads it from next to the executable: without
-    it the window never appears and nothing is reported. Copy it on publish.
+    WinUI reads its resource index from a file called resources.pri next to the
+    executable. The XAML compiler names it after the assembly instead, and for an
+    unpackaged app it is never copied to the publish folder at all, so the window
+    never appears and nothing says why. Copy it under the name WinUI looks for.
   -->
   <Target Name="OzzCopyResourceIndex" AfterTargets="Publish">
     <ItemGroup>
-      <_OzzPri Include="$(IntermediateOutputPath)*.pri" />
+      <_OzzAppPri Include="$(OutDir)$(AssemblyName).pri" />
     </ItemGroup>
-    <Message Importance="high" Text="PRI-COPY count='@(_OzzPri->Count())' first='@(_OzzPri)'" />
-    <ItemGroup>
-      <_OzzAnyPri Include="$(OutDir)*.pri;$(IntermediateOutputPath)**\*.pri" />
-    </ItemGroup>
-    <Message Importance="high" Text="PRI-ANY '@(_OzzAnyPri)'" />
-    <Copy SourceFiles="@(_OzzPri)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true"
-          Condition="'@(_OzzPri)' != ''" />
+    <Message Importance="high" Text="PRI-COPY '@(_OzzAppPri)'" />
+    <Copy SourceFiles="@(_OzzAppPri)" DestinationFiles="$(PublishDir)resources.pri"
+          SkipUnchangedFiles="true" Condition="'@(_OzzAppPri)' != ''" />
+    <Error Text="resources.pri was not produced: WinUI cannot start without it"
+           Condition="'@(_OzzAppPri)' == ''" />
   </Target>
 
   <ItemGroup>
