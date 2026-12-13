@@ -14,10 +14,6 @@
     <PublishProfile>win-$(Platform).pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>false</EnableMsixTooling>
-    <!-- The PRI task ships with Visual Studio's packaging tools, which a bare
-         .NET SDK does not have; the app has no .resw resources, so it needs no
-         resource index and the build can skip making one. -->
-    <EnableCoreMrtTooling>false</EnableCoreMrtTooling>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
@@ -29,6 +25,20 @@
     <DefaultLanguage>ru-RU</DefaultLanguage>
     <PublishSingleFile>false</PublishSingleFile>
     <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+
+  <!--
+    The resource index (resources.pri) is built by a task that ships with Visual
+    Studio's packaging tools, not with the bare .NET SDK. Building from a plain
+    SDK leaves AppxMSBuildToolsPath pointing at a folder that does not exist and
+    the build stops. Point it at the Visual Studio that is installed, if any.
+  -->
+  <PropertyGroup Condition="'$(AppxMSBuildToolsPath)' == ''">
+    <_AppxToolsSuffix>MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\Microsoft.Build.Packaging.Pri.Tasks.dll</_AppxToolsSuffix>
+    <AppxMSBuildToolsPath Condition="Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\Enterprise\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
+    <AppxMSBuildToolsPath Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\Professional\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\Professional\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
+    <AppxMSBuildToolsPath Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\Community\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\Community\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
+    <AppxMSBuildToolsPath Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\BuildTools\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
   </PropertyGroup>
 
   <ItemGroup>
