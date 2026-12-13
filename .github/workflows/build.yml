@@ -28,7 +28,17 @@ jobs:
         run: dotnet run --project src/Ozzvuchka.Tests/Ozzvuchka.Tests.csproj -c Release
 
       - name: Build the app
-        run: dotnet publish src/Ozzvuchka.App/Ozzvuchka.App.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=false -o publish
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -requires Microsoft.VisualStudio.ComponentGroup.WindowsAppSDK.Cs -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+          if (-not $msbuild) {
+            $msbuild = & $vswhere -latest -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+          }
+          if (-not $msbuild) { throw "no MSBuild found" }
+          "using $msbuild"
+          & $msbuild src\Ozzvuchka.App\Ozzvuchka.App.csproj /restore /t:Publish /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /p:SelfContained=true /p:PublishDir="$PWD\publish\" /p:PublishReadyToRun=false /v:m
+          if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 
       - name: Pack a zip
         shell: pwsh
