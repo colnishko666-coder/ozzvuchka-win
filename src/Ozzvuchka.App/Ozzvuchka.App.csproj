@@ -41,6 +41,11 @@
     <AppxMSBuildToolsPath Condition="'$(AppxMSBuildToolsPath)' == '' and Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\BuildTools\$(_AppxToolsSuffix)')">$(ProgramFiles)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\</AppxMSBuildToolsPath>
   </PropertyGroup>
 
+  <Target Name="OzzDiagPri" BeforeTargets="Build">
+    <Message Importance="high" Text="PRI-DIAG tools='$(AppxMSBuildToolsPath)' pf='$(ProgramFiles)' v='$(VisualStudioVersion)'" />
+    <Message Importance="high" Text="PRI-DIAG exists-enterprise='$(Exists('$(ProgramFiles)\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0\AppxPackage\Microsoft.Build.Packaging.Pri.Tasks.dll'))'" />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.250909003" />
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.3.2" />
