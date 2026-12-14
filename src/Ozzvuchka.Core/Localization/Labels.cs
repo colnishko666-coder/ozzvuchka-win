@@ -49,6 +49,10 @@ public static class Labels
     public static string StatusNoWindow => Ru ? "Окно не выбрано" : "No window picked";
     public static string StatusFailed => Ru ? "Не удалось начать чтение" : "Could not start reading";
     public static string StatusScreenCopy => Ru ? "Читает экран (копирование)" : "Reading the screen (copy)";
+    public static string StatusSpeechFailed => Ru ? "Не удалось озвучить" : "Could not speak";
+    public static string SpeechNoVoice => Ru
+        ? "В системе не нашлось ни одного голоса для озвучивания. Откройте «Голоса» → «Установить голоса Windows» и добавьте русский голос."
+        : "No speech voice was found on this machine. Open “Voices” → “Install Windows voices” and add a Russian voice.";
 
     // MARK: - Window picker
 

@@ -15,8 +15,17 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        AppHost.Current.Start();
-        _window = new MainWindow();
-        _window.Activate();
+        try
+        {
+            AppHost.Current.Start();
+            _window = new MainWindow();
+            _window.Activate();
+        }
+        catch (Exception ex)
+        {
+            // Nothing has drawn yet, so this is the only trace the user can send
+            Program.LogStartupFailure(ex);
+            throw;
+        }
     }
 }

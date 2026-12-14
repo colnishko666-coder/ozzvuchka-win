@@ -45,6 +45,9 @@ public sealed class HomePage : Page
     };
     private Button? _toggle;
 
+    /// <summary>Why the last line could not be spoken, until the next successful one.</summary>
+    private string? _speechError;
+
     public HomePage()
     {
         Content = Ui.Scroll(_root);
@@ -55,6 +58,8 @@ public sealed class HomePage : Page
             _host.Engine.Spoken += OnSpoken;
             _host.Capture.StateChanged += OnState;
             _host.Speech.SpeakingChanged += OnSpeaking;
+            _host.Speech.SpeakingChanged += OnSpokenOk;
+            _host.Speech.Fail += OnSpeechFailed;
             Refresh();
         };
         Unloaded += (_, _) =>
@@ -63,6 +68,8 @@ public sealed class HomePage : Page
             _host.Engine.Spoken -= OnSpoken;
             _host.Capture.StateChanged -= OnState;
             _host.Speech.SpeakingChanged -= OnSpeaking;
+            _host.Speech.SpeakingChanged -= OnSpokenOk;
+            _host.Speech.Fail -= OnSpeechFailed;
         };
     }
 
@@ -163,6 +170,17 @@ public sealed class HomePage : Page
     {
         var state = _host.Capture.State;
         var talking = _host.Speech.IsSpeaking;
+
+        // A speech failure outranks the idle state: the status line is the only
+        // place the user learns why the voice stayed silent, and every later
+        // status event would otherwise wipe it away
+        if (!talking && _speechError is not null)
+        {
+            _status.Text = _speechError;
+            _statusDot.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 200, 70, 70));
+            return;
+        }
+
         _status.Text = talking
             ? Labels.StatusTalking
             : state switch
@@ -254,4 +272,22 @@ public sealed class HomePage : Page
     private void OnState(CaptureState state) => DispatcherQueue.TryEnqueue(UpdateStatus);
 
     private void OnSpeaking(string? line) => DispatcherQueue.TryEnqueue(UpdateStatus);
+
+    /// <summary>Shows why the voice stayed silent instead of swallowing it.</summary>
+    private void OnSpeechFailed(string reason) => DispatcherQueue.TryEnqueue(() =>
+    {
+        _speechError = reason == "no-voice" ? Labels.SpeechNoVoice : $"{Labels.StatusSpeechFailed}: {reason}";
+        UpdateStatus();
+    });
+
+    /// <summary>The voice spoke, so the old failure no longer explains anything.</summary>
+    private void OnSpokenOk(string? line)
+    {
+        if (line is null) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _speechError = null;
+            UpdateStatus();
+        });
+    }
 }
