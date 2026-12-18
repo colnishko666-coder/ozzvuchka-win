@@ -18,6 +18,13 @@ public static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // A crash inside Application.Start never reaches the catch below: the
+        // WinUI callback runs on its own loop and the CLR ends the process. These
+        // two hooks are what actually catch that, so the log is not empty.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            LogStartupFailure(e.ExceptionObject as Exception
+                ?? new Exception(e.ExceptionObject?.ToString() ?? "unknown"));
+
         try
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
@@ -26,7 +33,8 @@ public static class Program
                 var context = new DispatcherQueueSynchronizationContext(
                     DispatcherQueue.GetForCurrentThread());
                 SynchronizationContext.SetSynchronizationContext(context);
-                new App();
+                var app = new App();
+                app.UnhandledException += (_, e) => LogStartupFailure(e.Exception);
             });
         }
         catch (Exception ex)
@@ -37,16 +45,17 @@ public static class Program
     }
 
     /// <summary>Writes why the app could not start, where the user can find it.</summary>
-    private static void LogStartupFailure(Exception ex)
+    internal static void LogStartupFailure(Exception ex)
     {
         try
         {
             var dir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ozzvuchka");
             Directory.CreateDirectory(dir);
-            File.WriteAllText(
+            // Append: a later crash must not erase the first one
+            File.AppendAllText(
                 Path.Combine(dir, "startup-error.txt"),
-                $"{DateTime.Now:O}{Environment.NewLine}{ex}");
+                $"{DateTime.Now:O}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
         }
         catch (Exception)
         {
