@@ -66,8 +66,11 @@ public sealed class AppHost
 
     public void Start()
     {
+        SpeechService.Log($"app start: enabled={Settings.Enabled} read={Settings.ReadSubtitles} title='{Settings.WindowTitle}'");
         Speech.Configure(Settings);
         Engine.UpdateSettings(Settings);
+        // The app was left switched on, so reading starts again on its own
+        if (Settings.Enabled && Settings.ReadSubtitles) StartReading();
     }
 
     /// <summary>Saves the settings and pushes them through everything that uses them.</summary>
@@ -157,14 +160,45 @@ public sealed class AppHost
     /// <summary>Starts reading the picked window.</summary>
     public void StartReading()
     {
+        SpeechService.Log($"start reading requested: enabled={Settings.Enabled} read={Settings.ReadSubtitles} hwnd={Settings.WindowHandle} title='{Settings.WindowTitle}'");
+        // A window handle means nothing across restarts, so only the title is
+        // saved. After a relaunch the handle is 0 and the window has to be found
+        // again, otherwise reading silently does nothing.
+        if (Settings.WindowHandle == 0) ReattachWindow();
         if (Settings.WindowHandle == 0) return;
+
         Capture.Start(
             Settings.WindowHandle,
             Settings.WindowTitle,
             Settings.Region.NormalizedRect(),
             Settings.SubtitleLanguage.OcrLanguages(),
-            Settings.SampleMilliseconds);
+            Settings.SampleMilliseconds,
+            Settings.Backend == CaptureBackend.ScreenCopy);
         Ducker.Attach(Settings.WindowHandle);
+    }
+
+    /// <summary>Finds the saved window again after the app was restarted.</summary>
+    private void ReattachWindow()
+    {
+        var wanted = Settings.WindowTitle.Trim();
+        if (wanted.Length == 0) return;
+
+        var windows = CaptureCoordinator.ListWindows();
+        SpeechService.Log($"reattach: looking for '{wanted}' among {windows.Count}: " +
+            string.Join("; ", windows.Select(w => $"{w.Title}={w.Handle}")));
+        var match = windows.FirstOrDefault(w => string.Equals(w.Title, wanted, StringComparison.Ordinal))
+            ?? windows.FirstOrDefault(w => w.Title.Contains(wanted, StringComparison.OrdinalIgnoreCase))
+            ?? windows.FirstOrDefault(w => w.LooksLikeRemotePlay);
+        if (match is null)
+        {
+            SpeechService.Log("reattach: no matching window");
+            return;
+        }
+
+        Settings.WindowHandle = match.Handle;
+        Settings.WindowTitle = match.Title;
+        Save();
+        SpeechService.Log($"reattach: using '{match.Title}' hwnd={match.Handle}");
     }
 
     public void StopReading()

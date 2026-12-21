@@ -56,6 +56,8 @@ public sealed class CaptureCoordinator
     private bool _running;
     private CancellationTokenSource? _fallbackLoop;
     private nint _gdWindow;
+    private int _reportCount;
+    private string _lastLoggedLine = "\u0000";
 
     public CaptureState State { get; private set; } = CaptureState.Stopped;
 
@@ -68,6 +70,10 @@ public sealed class CaptureCoordinator
     public bool IsFallback { get; private set; }
 
     public void Start(nint window, string title, Fraction region, string[] languages, int intervalMs)
+        => Start(window, title, region, languages, intervalMs, false);
+
+    /// <summary>Starts reading, honouring the backend the settings asked for.</summary>
+    public void Start(nint window, string title, Fraction region, string[] languages, int intervalMs, bool screenCopyFirst)
     {
         Stop();
         WindowHandle = window;
@@ -90,27 +96,38 @@ public sealed class CaptureCoordinator
             Failed?.Invoke("no-ocr");
             return;
         }
+        SpeechService.Log($"capture start hwnd={window} title='{title}' backend={(screenCopyFirst ? "screen" : "window")}");
 
-        try
+        // Screen copy cannot see a window that is covered, so it is only ever the
+        // fallback unless the user picked it on purpose
+        if (!screenCopyFirst)
         {
-            StartWindowCapture(window);
-            IsFallback = false;
-            SetState(CaptureState.Reading);
-        }
-        catch (Exception)
-        {
-            // The window refused to be captured: copy the screen region instead
             try
             {
-                StartScreenLoop(window);
-                IsFallback = true;
+                StartWindowCapture(window);
+                IsFallback = false;
                 SetState(CaptureState.Reading);
+                SpeechService.Log("capture running: window");
+                return;
             }
             catch (Exception ex)
             {
-                SetState(CaptureState.Failed);
-                Failed?.Invoke(ex.Message);
+                // The window refused to be captured: copy the screen region instead
+                SpeechService.Log($"window capture failed, trying screen: {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        try
+        {
+            StartScreenLoop(window);
+            IsFallback = true;
+            SetState(CaptureState.Reading);
+            SpeechService.Log("capture running: screen");
+        }
+        catch (Exception ex)
+        {
+            SetState(CaptureState.Failed);
+            Failed?.Invoke(ex.Message);
         }
     }
 
@@ -311,10 +328,15 @@ public sealed class CaptureCoordinator
                     var band = CropBand(pixels, width, height, out var bw, out var bh);
                     await RecogniseAndReportAsync(band, bw, bh).ConfigureAwait(false);
                 }
+                else if (_reportCount == 0)
+                {
+                    SpeechService.Log("screen loop: no pixels yet (window minimised?)");
+                }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // The window may be minimised or between sizes
+                if (_reportCount == 0) SpeechService.Log($"screen loop failed: {ex.GetType().Name}: {ex.Message}");
             }
 
             var spent = Environment.TickCount64 - started;
@@ -347,9 +369,15 @@ public sealed class CaptureCoordinator
         var previous = SelectObject(memoryDc, bitmap);
         try
         {
-            if (!BitBlt(memoryDc, 0, 0, width, height, screenDc, origin.X, origin.Y, SRCCOPY | CAPTUREBLT))
+            // PrintWindow asks the window to draw itself, so it still works when
+            // something else is on top of it; copying straight off the screen is
+            // the fallback for windows that refuse to paint into a foreign DC
+            if (!PrintWindow(window, memoryDc, PW_CLIENTONLY | PW_RENDERFULLCONTENT))
             {
-                return null;
+                if (!BitBlt(memoryDc, 0, 0, width, height, screenDc, origin.X, origin.Y, SRCCOPY | CAPTUREBLT))
+                {
+                    return null;
+                }
             }
 
             var info = new BITMAPINFO
@@ -450,6 +478,14 @@ public sealed class CaptureCoordinator
 
     private void Report(string line)
     {
+        // Only a change is logged: repeating the same empty read every few
+        // seconds would bury the lines that matter under noise
+        if (line != _lastLoggedLine)
+        {
+            _lastLoggedLine = line;
+            SpeechService.Log($"capture read '{line}' ({line.Length} chars)");
+        }
+
         int reads;
         if (line.Length == 0)
         {
@@ -670,19 +706,26 @@ public sealed class CaptureCoordinator
     [DllImport("user32.dll")]
     private static extern int ReleaseDC(nint hWnd, nint hDC);
 
-    [DllImport("user32.dll")]
+    [DllImport("gdi32.dll")]
     private static extern nint CreateCompatibleDC(nint hdc);
 
+    // Asks a window to draw itself into the given DC, even when it is covered
+    private const uint PW_CLIENTONLY = 0x1;
+    private const uint PW_RENDERFULLCONTENT = 0x2;
+
     [DllImport("user32.dll")]
+    private static extern bool PrintWindow(nint hwnd, nint hdc, uint flags);
+
+    [DllImport("gdi32.dll")]
     private static extern bool DeleteDC(nint hdc);
 
-    [DllImport("user32.dll")]
+    [DllImport("gdi32.dll")]
     private static extern nint CreateCompatibleBitmap(nint hdc, int width, int height);
 
-    [DllImport("user32.dll")]
+    [DllImport("gdi32.dll")]
     private static extern nint SelectObject(nint hdc, nint h);
 
-    [DllImport("user32.dll")]
+    [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(nint ho);
 
     [DllImport("gdi32.dll")]
